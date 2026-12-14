@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceScript AI - Chuyển Giọng Nói Thành Văn Bản Chuẩn Xác</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tải Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="mic" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight text-white flex items-center gap-2">
+                        DucCuongVoice <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Pro</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Nhận diện giọng nói thời gian thực & Lọc tạp âm</p>
+                </div>
+            </div>
+
+            <!-- Bộ chọn ngôn ngữ & Trạng thái -->
+            <div class="flex items-center gap-3">
+                <div class="relative">
+                    <select id="languageSelect" class="appearance-none bg-slate-800 hover:bg-slate-750 text-slate-200 text-sm rounded-xl pl-3 pr-9 py-2 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition cursor-pointer">
+                        <option value="vi-VN" selected>🇻🇳 Tiếng Việt (Việt Nam)</option>
+                        <option value="en-US">🇺🇸 Tiếng Anh (Mỹ)</option>
+                        <option value="en-GB">🇬🇧 Tiếng Anh (Anh)</option>
+                        <option value="ja-JP">🇯🇵 Tiếng Nhật</option>
+                        <option value="ko-KR">🇰🇷 Tiếng Hàn</option>
+                        <option value="zh-CN">🇨🇳 Tiếng Trung (Giản thể)</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+
+                <button id="guideBtn" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Bí quyết nhận diện chuẩn xác">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-amber-400"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Thông báo Toast (Thay thế alert) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Cột trái: Khu vực soạn thảo & Điều khiển (8 cột) -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+            
+            <!-- Thanh điều khiển & Sóng âm trực quan -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-4 w-full sm:w-auto">
+                    <!-- Nút Ghi Âm Chính -->
+                    <button id="recordBtn" class="group relative flex items-center justify-center gap-3 px-6 py-3.5 rounded-2xl font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition-all shadow-lg shadow-indigo-600/30 w-full sm:w-auto cursor-pointer">
+                        <span id="recordPing" class="hidden absolute -top-1 -right-1 flex h-3.5 w-3.5">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-rose-500"></span>
+                        </span>
+                        <i id="recordIcon" data-lucide="mic" class="w-5 h-5"></i>
+                        <span id="recordBtnText">Bắt đầu nói</span>
+                    </button>
+
+                    <!-- Trạng thái & Độ tin cậy -->
+                    <div class="hidden sm:flex flex-col">
+                        <div class="flex items-center gap-2">
+                            <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                            <span id="statusText" class="text-sm font-medium text-slate-300">Sẵn sàng thu âm</span>
+                        </div>
+                        <span id="confidenceText" class="text-xs text-slate-500 mt-0.5">Độ chuẩn xác: --%</span>
+                    </div>
+                </div>
+
+                <!-- Canvas Sóng Âm (Audio Visualizer) -->
+                <div class="w-full sm:w-48 h-12 bg-slate-950/80 rounded-xl border border-slate-800/80 overflow-hidden flex items-center justify-center relative">
+                    <canvas id="visualizerCanvas" class="w-full h-full block"></canvas>
+                    <span id="micIdleText" class="text-xs text-slate-600 absolute pointer-events-none">Tín hiệu Micro</span>
+                </div>
+            </div>
+
+            <!-- Khung Văn Bản Chính -->
+            <div class="flex-1 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl flex flex-col overflow-hidden min-h-[400px]">
+                <!-- Toolbar của Editor -->
+                <div class="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-medium text-slate-400 bg-slate-800 px-2.5 py-1 rounded-lg">
+                            <span id="wordCount">0</span> từ
+                        </span>
+                        <span class="text-xs font-medium text-slate-400 bg-slate-800 px-2.5 py-1 rounded-lg">
+                            <span id="charCount">0</span> ký tự
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button id="copyBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer" title="Sao chép văn bản">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Sao chép</span>
+                        </button>
+                        <div class="relative" id="saveDropdownWrapper">
+                            <button id="saveDropdownBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer" title="Lưu văn bản">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>Lưu</span>
+                                <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+                            </button>
+                            <div id="saveDropdownMenu" class="hidden absolute right-0 mt-1.5 w-44 bg-slate-800 border border-slate-700 rounded-xl shadow-xl py-1 z-40">
+                                <button id="downloadBtn" class="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-700 flex items-center gap-2 transition cursor-pointer">
+                                    <i data-lucide="file-type" class="w-3.5 h-3.5 text-slate-400"></i>
+                                    <span>Lưu tệp TXT (.txt)</span>
+                                </button>
+                                <button id="downloadWordBtn" class="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-700 flex items-center gap-2 transition cursor-pointer">
+                                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                    <span>Lưu tệp Word (.doc)</span>
+                                </button>
+                            </div>
+                        </div>
+                        <button id="clearBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition cursor-pointer" title="Xóa toàn bộ">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Xóa</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Khu vực hiển thị văn bản đang nhận diện tạm thời (Interim) -->
+                <div id="interimBox" class="hidden px-5 py-2.5 bg-indigo-950/40 border-b border-indigo-500/20 text-indigo-300 text-sm italic flex items-center gap-2">
+                    <i data-lucide="loader-2" class="w-4 h-4 animate-spin shrink-0 text-indigo-400"></i>
+                    <span id="interimText" class="truncate">Đang lắng nghe...</span>
+                </div>
+
+                <!-- Textarea Chỉnh Sửa Trực Tiếp -->
+                <textarea id="finalTextarea" class="flex-1 w-full bg-transparent p-5 text-slate-100 text-base sm:text-lg leading-relaxed resize-none focus:outline-none placeholder:text-slate-600" placeholder="Nhấn 'Bắt đầu nói' và phát âm rõ ràng. Văn bản sẽ tự động xuất hiện tại đây và bạn có thể chỉnh sửa trực tiếp bất cứ lúc nào..."></textarea>
+
+                <!-- Thanh chèn dấu câu nhanh -->
+                <div class="px-4 py-2.5 bg-slate-950/60 border-t border-slate-800/80 flex items-center gap-2 overflow-x-auto">
+                    <span class="text-xs text-slate-500 shrink-0 mr-1">Chèn nhanh:</span>
+                    <button data-punct=", " class="punct-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition cursor-pointer">,</button>
+                    <button data-punct=". " class="punct-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition cursor-pointer">.</button>
+                    <button data-punct="? " class="punct-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition cursor-pointer">?</button>
+                    <button data-punct="! " class="punct-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition cursor-pointer">!</button>
+                    <button data-punct=": " class="punct-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition cursor-pointer">:</button>
+                    <button data-punct="\n" class="punct-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition cursor-pointer">↵ Xuống dòng</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Tối ưu độ chuẩn xác & Lệnh giọng nói (4 cột) -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+            
+            <!-- Bảng Tùy Chỉnh Tăng Độ Chính Xác -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                <h2 class="text-sm font-semibold text-white uppercase tracking-wider flex items-center gap-2 mb-4">
+                    <i data-lucide="sliders" class="w-4 h-4 text-indigo-400"></i>
+                    Tối ưu nhận diện chuẩn xác
+                </h2>
+
+                <div class="space-y-4">
+                    <!-- Toggle 1: Lệnh dấu câu bằng giọng nói -->
+                    <label class="flex items-start justify-between gap-3 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-slate-200 block">Lệnh dấu câu thông minh</span>
+                            <span class="text-xs text-slate-400">Tự đổi từ khóa nói thành dấu câu (VD: nói "chấm", "phẩy").</span>
+                        </div>
+                        <input type="checkbox" id="smartPunctuation" checked class="mt-1 w-4 h-4 rounded accent-indigo-600 cursor-pointer">
+                    </label>
+
+                    <!-- Toggle 2: Tự động viết hoa đầu câu -->
+                    <label class="flex items-start justify-between gap-3 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-slate-200 block">Tự động viết hoa</span>
+                            <span class="text-xs text-slate-400">Viết hoa chữ cái đầu đoạn và sau dấu chấm, hỏi, than.</span>
+                        </div>
+                        <input type="checkbox" id="autoCapitalize" checked class="mt-1 w-4 h-4 rounded accent-indigo-600 cursor-pointer">
+                    </label>
+
+                    <!-- Toggle 3: Lọc tạp âm phần cứng -->
+                    <label class="flex items-start justify-between gap-3 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-slate-200 block">Khử ồn & Vọng âm (DSP)</span>
+                            <span class="text-xs text-slate-400">Kích hoạt bộ lọc Noise Suppression của trình duyệt.</span>
+                        </div>
+                        <input type="checkbox" id="noiseSuppression" checked class="mt-1 w-4 h-4 rounded accent-indigo-600 cursor-pointer">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Danh sách khẩu lệnh dấu câu (Tiếng Việt) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                <h2 class="text-sm font-semibold text-white uppercase tracking-wider flex items-center gap-2 mb-3">
+                    <i data-lucide="command" class="w-4 h-4 text-emerald-400"></i>
+                    Khẩu lệnh dấu câu (Tiếng Việt)
+                </h2>
+                <p class="text-xs text-slate-400 mb-3">Đọc các từ sau trong lúc nói để tự động chèn dấu:</p>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-xl flex justify-between">
+                        <span class="text-slate-300">"dấu chấm"</span>
+                        <span class="font-mono font-bold text-indigo-400">.</span>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-xl flex justify-between">
+                        <span class="text-slate-300">"dấu phẩy"</span>
+                        <span class="font-mono font-bold text-indigo-400">,</span>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-xl flex justify-between">
+                        <span class="text-slate-300">"chấm hỏi"</span>
+                        <span class="font-mono font-bold text-indigo-400">?</span>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-xl flex justify-between">
+                        <span class="text-slate-300">"chấm than"</span>
+                        <span class="font-mono font-bold text-indigo-400">!</span>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-xl flex justify-between">
+                        <span class="text-slate-300">"hai chấm"</span>
+                        <span class="font-mono font-bold text-indigo-400">:</span>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800/80 px-3 py-2 rounded-xl flex justify-between">
+                        <span class="text-slate-300">"xuống dòng"</span>
+                        <span class="font-mono font-bold text-indigo-400">↵</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bí quyết nhận diện giọng nói chuẩn xác -->
+            <div class="bg-gradient-to-br from-indigo-950/50 to-slate-900 border border-indigo-500/20 rounded-2xl p-5 shadow-xl">
+                <h2 class="text-sm font-semibold text-indigo-300 flex items-center gap-2 mb-3">
+                    <i data-lucide="lightbulb" class="w-4 h-4 text-amber-400"></i>
+                    5 Bí quyết nhận diện chuẩn 99%
+                </h2>
+                <ul class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+                    <li class="flex items-start gap-2">
+                        <span class="text-indigo-400 font-bold">1.</span>
+                        <span><strong>Trình duyệt tốt nhất:</strong> Dùng Google Chrome hoặc Microsoft Edge bản mới nhất (sử dụng AI nhận diện đám mây của Google/Microsoft).</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-indigo-400 font-bold">2.</span>
+                        <span><strong>Khoảng cách Micro:</strong> Giữ micro cách miệng khoảng 10–15cm, tránh nói quá sát gây vỡ âm (popping).</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-indigo-400 font-bold">3.</span>
+                        <span><strong>Nói theo cụm từ có nghĩa:</strong> AI phân tích ngữ cảnh cả câu. Nói liền mạch từng cụm 5-10 từ sẽ chính xác hơn đọc rời rạc từng chữ.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-indigo-400 font-bold">4.</span>
+                        <span><strong>Ngắt nghỉ hợp lý:</strong> Dừng 0.5 giây cuối câu để hệ thống chốt câu (Final) và tự động viết hoa câu tiếp theo.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-indigo-400 font-bold">5.</span>
+                        <span><strong>Kết nối Internet ổn định:</strong> Bộ máy nhận diện xử lý ngữ âm trực tuyến nên cần mạng ổn định để không bị trễ chữ.</span>
+                    </li>
+                </ul>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Modal Cảnh báo trình duyệt không hỗ trợ -->
+    <div id="unsupportedModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-2">Trình duyệt chưa hỗ trợ</h3>
+            <p class="text-sm text-slate-300 mb-5 leading-relaxed">
+                Trình duyệt bạn đang dùng chưa hỗ trợ chuẩn <strong>Web Speech API</strong>. Để chuyển giọng nói thành văn bản chuẩn xác nhất, vui lòng mở trang này bằng <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong> hoặc <strong>Safari</strong>.
+            </p>
+            <button onclick="document.getElementById('unsupportedModal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition cursor-pointer">
+                Đã hiểu
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Khởi tạo icons Lucide
+        lucide.createIcons();
+
+        // Các phần tử DOM
+        const recordBtn = document.getElementById('recordBtn');
+        const recordBtnText = document.getElementById('recordBtnText');
+        const recordIcon = document.getElementById('recordIcon');
+        const recordPing = document.getElementById('recordPing');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const confidenceText = document.getElementById('confidenceText');
+        const languageSelect = document.getElementById('languageSelect');
+        const finalTextarea = document.getElementById('finalTextarea');
+        const interimBox = document.getElementById('interimBox');
+        const interimText = document.getElementById('interimText');
+        const wordCountEl = document.getElementById('wordCount');
+        const charCountEl = document.getElementById('charCount');
+        const visualizerCanvas = document.getElementById('visualizerCanvas');
+        const micIdleText = document.getElementById('micIdleText');
+
+        // Tùy chọn cấu hình
+        const smartPunctuationCheck = document.getElementById('smartPunctuation');
+        const autoCapitalizeCheck = document.getElementById('autoCapitalize');
+        const noiseSuppressionCheck = document.getElementById('noiseSuppression');
+
+        // Biến trạng thái
+        let recognition = null;
+        let isRecording = false;
+        let audioContext = null;
+        let analyser = null;
+        let mediaStream = null;
+        let animationFrameId = null;
+
+        // Hàm hiển thị thông báo Toast chuyên nghiệp (thay thế alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-900/90 border-emerald-500/40 text-emerald-100',
+                error: 'bg-rose-900/90 border-rose-500/40 text-rose-100',
+                info: 'bg-slate-800/95 border-slate-700 text-slate-100'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            // Hiệu ứng xuất hiện
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            // Tự động ẩn sau 3 giây
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Cập nhật thống kê số từ và ký tự
+        function updateStats() {
+            const text = finalTextarea.value.trim();
+            charCountEl.textContent = finalTextarea.value.length;
+            wordCountEl.textContent = text ? text.split(/\s+/).length : 0;
+        }
+
+        finalTextarea.addEventListener('input', updateStats);
+
+        // Xử lý hậu kỳ văn bản để tăng độ chuẩn xác (Dấu câu & Viết hoa)
+        function postProcessTranscript(rawText, currentFullText) {
+            let processed = rawText.trim();
+
+            // 1. Thay thế khẩu lệnh dấu câu thông minh (nếu bật)
+            if (smartPunctuationCheck.checked) {
+                const rules = [
+                    { regex: /\s*\b(dấu chấm|chấm hết)\b/gi, replace: '.' },
+                    { regex: /\s*\b(dấu phẩy|phẩy)\b/gi, replace: ',' },
+                    { regex: /\s*\b(dấu chấm hỏi|chấm hỏi)\b/gi, replace: '?' },
+                    { regex: /\s*\b(dấu chấm than|chấm than)\b/gi, replace: '!' },
+                    { regex: /\s*\b(dấu hai chấm|hai chấm)\b/gi, replace: ':' },
+                    { regex: /\s*\b(dấu chấm phẩy|chấm phẩy)\b/gi, replace: ';' },
+                    { regex: /\s*\b(xuống dòng|hàng mới)\b/gi, replace: '\n' }
+                ];
+
+                rules.forEach(rule => {
+                    processed = processed.replace(rule.regex, rule.replace);
+                });
+            }
+
+            // 2. Tự động viết hoa đầu câu (nếu bật)
+            if (autoCapitalizeCheck.checked && processed.length > 0) {
+                // Kiểm tra xem văn bản trước đó có kết thúc bằng dấu ngắt câu hay đang trống không
+                const trimmedPrev = currentFullText.trimEnd();
+                const shouldCapitalizeStart = trimmedPrev.length === 0 || /[.?!:\n]$/.test(trimmedPrev);
+
+                if (shouldCapitalizeStart) {
+                    processed = processed.charAt(0).toUpperCase() + processed.slice(1);
+                }
+
+                // Viết hoa sau các dấu chấm, chấm hỏi, chấm than ngay bên trong đoạn mới nói
+                processed = processed.replace(/([.?!]\s+|\n)([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])/g, (match, separator, char) => {
+                    return separator + char.toUpperCase();
+                });
+            }
+
+            return processed;
+        }
+
+        // Khởi tạo Web Speech API
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                document.getElementById('unsupportedModal').classList.remove('hidden');
+                return false;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;       // Thu âm liên tục không tự ngắt
+            recognition.interimResults = true;   // Trả về kết quả tạm thời ngay khi đang nói
+            recognition.maxAlternatives = 3;     // Lấy 3 phương án dự đoán để chọn phương án tin cậy nhất
+            recognition.lang = languageSelect.value;
+
+            recognition.onstart = () => {
+                isRecording = true;
+                updateUIState(true);
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscriptChunk = '';
+                let highestConfidence = 0;
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const result = event.results[i];
+                    // Chọn kết quả có độ tin cậy (confidence) cao nhất trong các alternatives
+                    let bestAlternative = result[0];
+                    for (let j = 1; j < result.length; j++) {
+                        if (result[j].confidence > bestAlternative.confidence) {
+                            bestAlternative = result[j];
+                        }
+                    }
+
+                    if (result.isFinal) {
+                        finalTranscriptChunk += bestAlternative.transcript;
+                        if (bestAlternative.confidence > 0) {
+                            highestConfidence = Math.round(bestAlternative.confidence * 100);
+                        }
+                    } else {
+                        interimTranscript += bestAlternative.transcript;
+                    }
+                }
+
+                // Hiển thị văn bản tạm thời đang nhận diện
+                if (interimTranscript) {
+                    interimBox.classList.remove('hidden');
+                    interimText.textContent = interimTranscript;
+                } else {
+                    interimBox.classList.add('hidden');
+                }
+
+                // Khi có câu hoàn chỉnh (Final) -> Xử lý chuẩn hóa và nối vào khung soạn thảo
+                if (finalTranscriptChunk) {
+                    const currentVal = finalTextarea.value;
+                    const cleanText = postProcessTranscript(finalTranscriptChunk, currentVal);
+
+                    // Xử lý khoảng trắng thông minh trước khi nối chuỗi
+                    let separator = '';
+                    if (currentVal.length > 0 && !/[\s\n]$/.test(currentVal) && !/^[.,?!:;]/.test(cleanText)) {
+                        separator = ' ';
+                    }
+
+                    finalTextarea.value = currentVal + separator + cleanText;
+                    finalTextarea.scrollTop = finalTextarea.scrollHeight;
+                    updateStats();
+
+                    if (highestConfidence > 0) {
+                        confidenceText.textContent = `Độ chuẩn xác: ${highestConfidence}%`;
+                    }
+                }
+            };
+
+            recognition.onerror = (event) => {
+                console.warn('Speech recognition error:', event.error);
+                if (event.error === 'not-allowed') {
+                    showToast('Vui lòng cấp quyền truy cập Micro cho trình duyệt!', 'error');
+                    stopRecording();
+                } else if (event.error === 'network') {
+                    showToast('Lỗi kết nối mạng. Đang thử kết nối lại...', 'error');
+                }
+            };
+
+            // Tự động khởi động lại nếu phiên thu âm vô tình ngắt khi người dùng chưa bấm Dừng
+            recognition.onend = () => {
+                if (isRecording) {
+                    try {
+                        recognition.start();
+                    } catch (e) {
+                        console.error('Restart error:', e);
+                    }
+                } else {
+                    updateUIState(false);
+                }
+            };
+
+            return true;
+        }
+
+        // Khởi tạo Bộ lọc âm thanh DSP & Sóng âm trực quan (Web Audio API)
+        async function startAudioVisualizer() {
+            try {
+                const constraints = {
+                    audio: {
+                        echoCancellation: noiseSuppressionCheck.checked,
+                        noiseSuppression: noiseSuppressionCheck.checked,
+                        autoGainControl: true
+                    }
+                };
+
+                mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioContext.createMediaStreamSource(mediaStream);
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 64;
+                source.connect(analyser);
+
+                micIdleText.classList.add('hidden');
+                drawVisualizer();
+            } catch (err) {
+                console.warn('Không thể khởi tạo visualizer:', err);
+            }
+        }
+
+        function stopAudioVisualizer() {
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            if (audioContext && audioContext.state !== 'closed') {
+                audioContext.close();
+                audioContext = null;
+            }
+            const ctx = visualizerCanvas.getContext('2d');
+            ctx.clearRect(0, 0, visualizerCanvas.width, visualizerCanvas.height);
+            micIdleText.classList.remove('hidden');
+        }
+
+        function drawVisualizer() {
+            if (!analyser || !isRecording) return;
+
+            // Đảm bảo kích thước canvas khớp với container
+            const rect = visualizerCanvas.parentElement.getBoundingClientRect();
+            visualizerCanvas.width = rect.width;
+            visualizerCanvas.height = rect.height;
+
+            const ctx = visualizerCanvas.getContext('2d');
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function render() {
+                if (!isRecording) return;
+                animationFrameId = requestAnimationFrame(render);
+                analyser.getByteFrequencyData(dataArray);
+
+                ctx.clearRect(0, 0, visualizerCanvas.width, visualizerCanvas.height);
+
+                const barCount = 20;
+                const step = Math.floor(bufferLength / barCount);
+                const barWidth = (visualizerCanvas.width / barCount) - 3;
+
+                for (let i = 0; i < barCount; i++) {
+                    const value = dataArray[i * step];
+                    const percent = value / 255;
+                    const barHeight = Math.max(4, percent * (visualizerCanvas.height - 10));
+                    const x = i * (barWidth + 3) + 2;
+                    const y = (visualizerCanvas.height - barHeight) / 2;
+
+                    ctx.fillStyle = percent > 0.6 ? '#818cf8' : '#4f46e5';
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, barWidth, barHeight, 3);
+                    ctx.fill();
+                }
+            }
+            render();
+        }
+
+        // Cập nhật giao diện khi Bắt đầu / Dừng
+        function updateUIState(recording) {
+            if (recording) {
+                recordBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-500', 'shadow-indigo-600/30');
+                recordBtn.classList.add('bg-rose-600', 'hover:bg-rose-500', 'shadow-rose-600/30');
+                recordBtnText.textContent = 'Dừng thu âm';
+                recordPing.classList.remove('hidden');
+                statusDot.classList.remove('bg-slate-600');
+                statusDot.classList.add('bg-emerald-400', 'animate-pulse');
+                statusText.textContent = 'Đang lắng nghe...';
+                statusText.classList.add('text-emerald-400');
+            } else {
+                recordBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-500', 'shadow-indigo-600/30');
+                recordBtn.classList.remove('bg-rose-600', 'hover:bg-rose-500', 'shadow-rose-600/30');
+                recordBtnText.textContent = 'Bắt đầu nói';
+                recordPing.classList.add('hidden');
+                statusDot.classList.add('bg-slate-600');
+                statusDot.classList.remove('bg-emerald-400', 'animate-pulse');
+                statusText.textContent = 'Đã tạm dừng';
+                statusText.classList.remove('text-emerald-400');
+                interimBox.classList.add('hidden');
+            }
+        }
+
+        async function startRecording() {
+            if (!recognition && !initSpeechRecognition()) return;
+            recognition.lang = languageSelect.value;
+            try {
+                isRecording = true;
+                recognition.start();
+                await startAudioVisualizer();
+                showToast('Đã bật micro. Hãy bắt đầu nói!', 'success');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function stopRecording() {
+            isRecording = false;
+            if (recognition) {
+                recognition.stop();
+            }
+            stopAudioVisualizer();
+            updateUIState(false);
+        }
+
+        // Sự kiện nút Ghi âm
+        recordBtn.addEventListener('click', () => {
+            if (isRecording) {
+                stopRecording();
+            } else {
+                startRecording();
+            }
+        });
+
+        // Đổi ngôn ngữ
+        languageSelect.addEventListener('change', () => {
+            if (isRecording) {
+                stopRecording();
+                setTimeout(startRecording, 300);
+            }
+            showToast(`Đã chuyển ngôn ngữ sang: ${languageSelect.options[languageSelect.selectedIndex].text}`, 'info');
+        });
+
+        // Các nút chèn dấu câu nhanh
+        document.querySelectorAll('.punct-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const punct = btn.getAttribute('data-punct').replace('\\n', '\n');
+                const start = finalTextarea.selectionStart;
+                const end = finalTextarea.selectionEnd;
+                const text = finalTextarea.value;
+                
+                finalTextarea.value = text.substring(0, start) + punct + text.substring(end);
+                finalTextarea.focus();
+                finalTextarea.selectionStart = finalTextarea.selectionEnd = start + punct.length;
+                updateStats();
+            });
+        });
+
+        // Nút Sao chép (Sử dụng document.execCommand để tương thích mọi môi trường iframe)
+        document.getElementById('copyBtn').addEventListener('click', () => {
+            if (!finalTextarea.value.trim()) {
+                showToast('Chưa có nội dung để sao chép!', 'error');
+                return;
+            }
+            finalTextarea.select();
+            document.execCommand('copy');
+            window.getSelection().removeAllRanges();
+            showToast('Đã sao chép văn bản vào bộ nhớ tạm!', 'success');
+        });
+
+        // Bật/tắt menu Lưu
+        const saveDropdownBtn = document.getElementById('saveDropdownBtn');
+        const saveDropdownMenu = document.getElementById('saveDropdownMenu');
+        const saveDropdownWrapper = document.getElementById('saveDropdownWrapper');
+
+        saveDropdownBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            saveDropdownMenu.classList.toggle('hidden');
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!saveDropdownWrapper.contains(e.target)) {
+                saveDropdownMenu.classList.add('hidden');
+            }
+        });
+
+        // Nút Tải xuống TXT
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            saveDropdownMenu.classList.add('hidden');
+            const content = finalTextarea.value.trim();
+            if (!content) {
+                showToast('Chưa có nội dung để tải xuống!', 'error');
+                return;
+            }
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `Van-ban-giong-noi-${dateStr}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đang tải tệp văn bản (.txt)...', 'success');
+        });
+
+        // Nút Tải xuống Word (.doc)
+        document.getElementById('downloadWordBtn').addEventListener('click', () => {
+            saveDropdownMenu.classList.add('hidden');
+            const content = finalTextarea.value.trim();
+            if (!content) {
+                showToast('Chưa có nội dung để tải xuống!', 'error');
+                return;
+            }
+            const escapedHtml = content
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .split('\n')
+                .map(line => `<p style="margin: 0 0 10pt 0; font-family: 'Times New Roman', serif; font-size: 13pt; line-height: 1.5;">${line || '&nbsp;'}</p>`)
+                .join('');
+
+            const wordDocument = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                      xmlns:w="urn:schemas-microsoft-com:office:word"
+                      xmlns="http://www.w3.org/TR/REC-html40">
+                <head><meta charset="utf-8"><title>Văn bản giọng nói</title></head>
+                <body>${escapedHtml}</body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', wordDocument], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `Van-ban-giong-noi-${dateStr}.doc`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đang tải tệp Word (.doc)...', 'success');
+        });
+
+        // Nút Xóa
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            if (!finalTextarea.value) return;
+            finalTextarea.value = '';
+            confidenceText.textContent = 'Độ chuẩn xác: --%';
+            updateStats();
+            showToast('Đã xóa toàn bộ văn bản', 'info');
+        });
+
+        // Nút Hướng dẫn nhanh trên header (cuộn xuống phần bí quyết trên mobile)
+        document.getElementById('guideBtn').addEventListener('click', () => {
+            showToast('Mẹo: Dùng Chrome/Edge, nói liền mạch theo cụm từ và đọc "dấu chấm", "dấu phẩy" để ngắt câu!', 'info');
+        });
+    </script>
+</body>
+</html>
